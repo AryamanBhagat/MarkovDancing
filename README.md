@@ -24,26 +24,36 @@
 
 ## Three-Screen Architecture
 
-### 1. Choreo / Performance + Live Markov HUD
-Pick the next legal move at each bar, toggle **Endless Mode** with **Variety** smoothing (`Balanced` / `High` / `Raw Dataset`), build a sequence, and inspect outgoing move probabilities directly on the interactive **Markov Chain HUD** (`378` total moves: `364` mocap + `14` starter across `9` graph states).
+The app is organized into three screens sharing the 3D stage and interactive **Markov Chain HUD**:
 
-| Choreo Performance (`Closed_B1`) | Markov Edge Inspection |
+### 1. Choreo / Performance
+Dance step-by-step from any state (`Closed_B1`, `Open_L2R_B1`, `Open_2H_B1`, `Crossed_R2R_B1`, `Crossed_2H_B1`, `Hammerlock_L_B1`, `Hammerlock_R_B1`, `Shine_B1`) to the `1 2 3 - 5 6 7 -` Web Audio metronome, improvise continuously in **Endless Mode** with **Variety** smoothing (`Balanced` / `High` / `Raw Dataset`), configure **Leader During Shines** and **Prevent Body Clipping**, and replay saved choreographies.
+
+| Choreo / Performance (`Closed_B1`) | Markov Chain HUD Inspection |
 | :---: | :---: |
 | ![Choreo Performance View](docs/media/screen1-choreo-closed.png) | ![Markov Chain HUD Inspection](docs/media/markov-hud-inspect.png) |
 
-### 2. Separate Solo Shines (`Shine_B1`) & Interlinked Handholds
-When dancers break apart into `Shine_B1` styling, Follower styling and Leader solo moves (`Basic Step`, `8-Beat Spin`, or `Man Styling` from CoMPAS3D `Separate_Leader` / `Separate_Follower` tracks) compose in parallel at **`1.0m`** spacing. Yellow hand lines only render on genuinely interlinked hand-to-hand grips (`L↔R`, `R↔L`, `L↔L`, `R↔R`) — suppressing false shoulder-wrap and arm-crossing spiderwebs.
+### 2. Move Studio
+Browse all `378` moves (`364` mocap + `14` starter), scrub frame-by-frame (`0.05`-beat precision), trim start/end handles with automatic Beat-0 couple re-normalization, rename moves, rewire `fromState` / `toState` endpoints, and toggle per-beat **Hand Links** (`L↔R`, `R↔L`, `L↔L`, `R↔R`) with non-destructive `localStorage` overrides.
+
+![Move Studio Workbench](docs/media/screen2-move-studio.png)
+
+### 3. Learn Moves
+Ingest new CoMPAS3D dataset sequences (`_leader.npz`, `_follower.npz`, ELAN `.txt`) or experimental `.mp4` videos, preview transcribed candidates playing in 3D with guessed `Start → End` Markov nodes highlighted on the HUD, and choose whether to **Keep as New Move** (or create new states) or **Subsume Into Existing** to boost empirical edge weights.
+
+![Learn Moves Workbench](docs/media/screen3-learn-moves.png)
+
+---
+
+## Dance Engine Highlights
+
+- **Separate Solo Shines (`Shine_B1`):** Breaking apart into styling composes CoMPAS3D `Separate_Follower` styling and `Separate_Leader` solo clips (`Basic Step`, `8-Beat Spin`, or `Man Styling`) in parallel at **`1.0m`** spacing with smooth Beat-0 transitions.
+- **True Interlinked Handholds (`heldLinks`):** Yellow hand lines render only on genuine 1-to-1 hand-to-hand grips (using forearm palm projection, co-movement dwell, finger curl, and state priors), suppressing false shoulder-wrap and crossing-arm spiderwebs.
+- **Continuous Floor Travel & Collision Safety:** Tracks world `couplePos` / `coupleYaw` with a smooth centre-of-mass camera glide, `1.5`-beat residual seam decay, and optional torso/pelvis separation guards.
 
 <p align="center">
   <img src="docs/media/shine-separation.gif" alt="Separate Shine_B1 styling with Leader 8-Beat Spin" width="840" />
 </p>
-
-### 3. Move Studio & Learn Moves
-Trim moves to exact Markov break points (`0.25`-beat precision with automatic Beat-0 couple re-normalization), toggle per-beat **Hand Links**, or ingest new CoMPAS3D / MP4 sequences with live guessed-state preview and **Keep vs. Subsume** controls.
-
-| Move Studio (Trim & Hand Links) | Learn Moves (Node Guessing & Subsume) |
-| :---: | :---: |
-| ![Move Studio](docs/media/screen2-move-studio.png) | ![Learn Moves](docs/media/screen3-learn-moves.png) |
 
 ---
 
