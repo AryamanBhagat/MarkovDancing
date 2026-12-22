@@ -155,9 +155,9 @@ Inspecting the empirical weights in `src/data/compas3dPack.json` explained why: 
 
 * **Live Markov Chain HUD (`src/components/MarkovGraphHud.tsx`):** Added a collapsible SVG state-machine overlay in the bottom-left corner of the 3D viewport. Nodes sit on a deterministic ring layout showing each state's outgoing move count (`N moves`), while directed curved edges and radial self-loops display per-edge move count pills, the active move name pill directly on the glowing gold transition edge, and hover/click edge inspection listing all available moves along any `fromState → toState` edge.
 
-| Inspecting `Open L2R → Closed` (`15 moves`) | Inspecting `HL Right → Open L2R` (`3 moves`) |
-| :---: | :---: |
-| ![Markov HUD Edge Inspection](docs/media/markov-hud-inspect.png) | ![Markov HUD Hammerlock Edge](docs/media/markov-hud-hl.png) |
+| Early 5-State Visor Prototype (Endless Mode) | Inspecting `Open L2R → Closed` (`15 moves`) | Inspecting `HL Right → Open L2R` (`3 moves`) |
+| :---: | :---: | :---: |
+| ![Early 5-State Visor Prototype](docs/media/evolution-v1-visor-5state.gif) | ![Markov HUD Edge Inspection](docs/media/markov-hud-inspect.png) | ![Markov HUD Hammerlock Edge](docs/media/markov-hud-hl.png) |
 
 ---
 
@@ -171,6 +171,12 @@ Testing cross-body patterns, crossed holds, and hammerlocks exposed two physical
 * **Split asymmetric Hammerlock/Crossed states + quarter-beat mocap sampling (`ingest/import_compas3d.py`):** Added geometric behind-torso wrist detection (`_is_wrist_behind_torso`), split `Hammerlock_L_B1` / `Hammerlock_R_B1` and `Crossed_R2R_B1` / `Crossed_2H_B1`, and increased CoMPAS3D sampling from half-beat (`17` frames) to quarter-beat (`33` frames), producing **41 moves across 6 states** (`1.4 MB`, 607 empirical transitions).
 * **Torso-collision gate & capsule push-out (`src/engine/poseNormalize.ts`, `src/engine/markov.ts`, `src/components/ControlPanel.tsx`):** `checkTransitionCollision()` originally blocked `72/99` `Closed_B1` pairs and `95/195` `Open_L2R_B1` pairs because normal closed-frame back wraps sit within `0.14m` of the partner's spine. Switching the gate to test **front-to-back sign flips** across a dancer's own torso plane (plus extreme `> 1.05m` wrist jumps) cut false positives to `0` on `Closed_B1` / `Open_2H_B1` / `Crossed_2H_B1` / `Crossed_R2R_B1` while still blocking genuine torso pass-throughs (`14/195` on `Open_L2R_B1`, `2/6` on `Hammerlock_L_B1`) in Endless/Random. `resolveTorsoCollision()` pushes elbows/wrists radially outside torso/head capsules during playback, and a **Prevent Body Clipping** toggle in **Settings** (`localStorage`-persisted) lets the user enable or disable both clipping checks anytime.
 * **Expressive robot faces (`src/components/DanceStage.tsx`):** Replaced plain sphere heads and visors with boxy LED-screen robot heads (`RobotFace`) featuring 6 emissive expressions (`happy`, `wink`, `surprised`, `groovy`, `excited`, `determined`) that randomly switch for both dancers once every 8-beat bar (`expressionBar`).
+
+<p align="center">
+  <img src="docs/media/evolution-v2-led-faces.gif" alt="First LED RobotFace expressions with early close-range yellow hand-link artifacts" width="460" />
+</p>
+
+*Iteration 8 build recording: the new boxy LED `RobotFace` expressions arrive alongside the early false yellow hand-link spiderwebs (`< 0.42m`) that motivated Iteration 12.*
 
 ---
 
@@ -232,6 +238,10 @@ After resolving the key design questions—giving solo shines a dedicated `Shine
 ### Result
 * Re-ingesting all takes into `public/compas3dPack.json` (`12.87 MB`) produced **364 moves across 8 states** (including `Shine_B1` with 15 incoming, 1 loop, and 4 outgoing edges) and **1,726 empirical transitions**.
 * Verification checks confirmed **0 frames** below `0.25m` pelvis separation (min `0.310m`), **0 frames** with 3+ yellow hand links, **0** false `R2L` shoulder-wrap links in `Closed_B1 → Closed_B1`, and a clean production build (`tsc && vite build` in `1.58s`).
+
+| Before: Old `< 0.42m` Wrist Check (False Yellow Links) | After: Interlinked `heldLinks` (`Closed_B1` L↔R Only) |
+| :---: | :---: |
+| ![Before false hand links](docs/media/evolution-v2-led-faces.png) | ![After true hand links](docs/media/screen1-choreo-closed.png) |
 
 | `Shine_B1` Separate Styling (`1.0m` spacing) | Animated Shine + 8-Beat Spin |
 | :---: | :---: |

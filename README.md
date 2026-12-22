@@ -15,6 +15,11 @@
 - **[Engineering Build Log (`blog.md`)](./blog.md)** — How a social dance-floor realization became a 12-iteration project: cutting scope to 15-joint mannequins, discovering CoMPAS3D, solving Basic-Step dominance, catching a byte-for-byte duplicate `.npz` file merging dancers together, separating solo shines (`Shine_B1`), and fixing spiderweb handhold lines.
 - **[Engine & Data Pipeline Explainer (`doc.md`)](./doc.md)** — Deep dive into how raw `.npz` SMPL-X rotations and ELAN timestamps become normalized 3D moves, 2nd-order Markov weights, and smooth continuous floor movement.
 
+### Visual Evolution
+| Early 5-State Visor Era | Early LED Faces + Clipping | Today (`9` States · True Handholds · Shines) |
+| :---: | :---: | :---: |
+| ![Early 5-State Prototype](docs/media/evolution-v1-visor-5state.gif) | ![Early LED Faces](docs/media/evolution-v2-led-faces.gif) | ![Current Endless Mode](docs/media/endless-dance.gif) |
+
 ---
 
 ## Three-Screen Architecture
