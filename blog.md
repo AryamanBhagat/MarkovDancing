@@ -2,13 +2,29 @@
 
 *A build log of how a dance-floor observation turned into a 3D visualizer, a motion-capture importer, and a move-editing studio.*
 
+<p align="center">
+  <img src="docs/media/endless-dance.gif" alt="MarkovDancing Endless Mode improvisation demo" width="840" />
+</p>
+
 ---
 
 ## The Spark
 
 Anyone who dances Salsa or Bachata long enough notices something structural: partner dancing is a **Markov chain**.
 
-You don't transition from any arbitrary move into any other move. What you can lead next depends entirely on your current physical boundary state—which handhold you're in (`Closed`, `Open L-to-R`, `Two-Hand`, `Crossed R-to-R`, `Hammerlock`), which way the dancers are facing, and whether you're on Beat 1 or Beat 5 of the 8-count bar.
+You don't transition from any arbitrary move into any other move. What you can lead next depends entirely on your current physical boundary state—which handhold you're in (`Closed`, `Open L-to-R`, `Two-Hand`, `Crossed R-to-R`, `Hammerlock`, or separated `Shine`), which way the dancers are facing, and whether you're on Beat 1 or Beat 5 of the 8-count bar.
+
+```mermaid
+flowchart LR
+  Closed["Closed Hold (Closed_B1)"] <-->|"Dile Que No / Return"| Open1["Open L↔R (Open_L2R_B1)"]
+  Open1 <-->|"Catch 2H / Release"| Open2["Open 2H (Open_2H_B1)"]
+  Open1 <-->|"Crossed Throw / Check"| CrossR["Crossed R↔R (Crossed_R2R_B1)"]
+  Open2 <-->|"Crossed Wrap"| Cross2["Crossed 2H (Crossed_2H_B1)"]
+  Open1 -->|"Hammerlock Prep"| HL["Hammerlock L/R"]
+  HL -->|"Enchufla / Turn Out"| Open1
+  Open1 <-->|"Break Apart / Reconnect"| Shine["Solo Shine (Shine_B1)"]
+  Shine -->|"Lady/Man Styling"| Shine
+```
 
 The idea for **MarkovDancing** was simple:
 1. Put **two 3D dancers** on a virtual floor moving to a metronome.
@@ -34,6 +50,9 @@ We scaffolded the React + TypeScript + React Three Fiber project (`PLAN.md`, `pa
 
 Later that same day, we replaced the initial placeholder neutral poses in `src/data/starterMoves.ts` with **11 parametric Salsa On1 moves** sampled at half-beat resolution—covering *Basic Step*, *Side Basic (Cucaracha)*, *Open Break*, *Follow Right Turn*, *Follow Left (Inside) Turn*, *Open Basic*, *Lead Right Turn*, *Return to Closed*, *Cross-Body Lead* (with `deltaYaw: Math.PI` slot rotation), *Catch Two Hands*, and *Two-Hand Check & Close*.
 
+![Choreo Performance Screen](docs/media/screen1-choreo-closed.png)
+*The main Choreo / Performance view (`Closed_B1`) showing the 15-joint mannequins, 8-beat Salsa On1 metronome, next-move probabilities, and live Markov HUD.*
+
 ---
 
 ## Iteration 2 (Dec 16, 2026): The CoMPAS3D Breakthrough & Empirical Learning
@@ -54,6 +73,14 @@ The turning point came from finding **`Rosie-Lab/compas3d`** (**CoMPAS3D**: *Com
 ### Result
 Running `ingest/import_compas3d.py` on `Pair1/Pair1_song1_take1` produced `src/data/compas3dPack.json` (`446 KB`) containing **23 real Salsa mocap moves** (including *Cross-Body Lead*, *Change of Directions*, *Hand Throws*, *Double Right Turns*, and *XBL Inside Turn*) and **21 empirical transition rows**, all compiling cleanly into the frontend.
 
+```mermaid
+flowchart LR
+  Raw["SMPL-X .npz + ELAN .txt"] --> FK["Rodrigues 22-Joint FK<br/>(Vicon Z-up → Three.js Y-up)"]
+  FK --> Norm["Beat-0 Couple Frame<br/>(+ deltaPos / deltaYaw)"]
+  Norm --> States["Geometric + ELAN Classifier<br/>(Closed, Open, Crossed, HL, Shine)"]
+  States --> Pack["DancePack JSON<br/>(+ 2nd-Order Transitions & soloLibrary)"]
+```
+
 ---
 
 ## Iteration 3 (Dec 18, 2026): Break-Point Drift & Building Move Studio
@@ -66,6 +93,9 @@ Once real mocap clips entered the Markov graph, a new practical problem surfaced
   2. **Move Studio** (`src/components/MoveStudio.tsx`) — dedicated move library browser, timeline scrubber (`0.05`-beat precision), transport controls (`Play/Pause`, `Loop`, `Loop Trim`, `0.5x/0.75x/1.0x`), trim handles, rename & state rewiring, and **Learn Move from Video** (moved exclusively into Move Studio per `REQUIREMENTS.md`).
 * **Client-side Beat-0 Re-normalization (`src/engine/poseNormalize.ts`):** When a move is trimmed in Move Studio and mapped onto `4` or `8` beats, `trimAndNormalizeFrames` resamples the trimmed window, re-centers the new Beat-0 couple midpoint to `(0, _, 0)` facing `+Z`, grounds the lowest ankle to `y = 0.05`, and recomputes `endTransform.deltaYaw`.
 * **Non-destructive `localStorage` overrides:** Edits to built-in or CoMPAS3D moves persist in `localStorage` while preserving originals in memory so any move can be reverted (`Revert`), split (`Save as New`), or deleted (`Delete`).
+
+![Move Studio Workbench](docs/media/screen2-move-studio.png)
+*Move Studio: frame-accurate scrubbing, Beat-0 re-normalized trimming, state rewiring, and interactive Hand Links overrides.*
 
 ---
 
@@ -125,6 +155,10 @@ Inspecting the empirical weights in `src/data/compas3dPack.json` explained why: 
 
 * **Live Markov Chain HUD (`src/components/MarkovGraphHud.tsx`):** Added a collapsible SVG state-machine overlay in the bottom-left corner of the 3D viewport. Nodes sit on a deterministic ring layout showing each state's outgoing move count (`N moves`), while directed curved edges and radial self-loops display per-edge move count pills, the active move name pill directly on the glowing gold transition edge, and hover/click edge inspection listing all available moves along any `fromState → toState` edge.
 
+| Inspecting `Open L2R → Closed` (`15 moves`) | Inspecting `HL Right → Open L2R` (`3 moves`) |
+| :---: | :---: |
+| ![Markov HUD Edge Inspection](docs/media/markov-hud-inspect.png) | ![Markov HUD Hammerlock Edge](docs/media/markov-hud-hl.png) |
+
 ---
 
 ## Iteration 8 (Dec 21, 2026): Continuous Floor Travel & Torso-Collision Prevention
@@ -151,6 +185,9 @@ To cleanly separate dancing, editing, and ingestion, the app was split into thre
 * **Dual upload pathways (`ingest/extract_move.py`):** Added `/api/ingest-dataset` alongside `/api/ingest-move`, supporting (a) Hugging Face / CoMPAS3D dataset format (`_leader.npz`, `_follower.npz`, ELAN `.txt`, optional `.mp4`, or a Hugging Face sequence path using pure-Python SMPL-X FK) and (b) simple `.mp4` uploads (marked future/experimental pending OpenCV + MediaPipe installation), plus a **Try Sample** fallback for offline browser testing.
 * **Live transcription + guessed-node preview (`src/components/MarkovGraphHud.tsx`):** Transcribed candidates loop in 3D while displaying their guessed move name, beginning node, and end node directly on the Markov Chain HUD (even rendering synthetic preview nodes/edges before saving).
 * **Keep New vs. Subsume decision workflow (`src/engine/markov.ts`):** Added `findSimilarMoves()`, `subsumeIntoMove()`, and `addMoveExact()` so users can choose to keep a transcribed move as a new edge (or create new Start/End nodes inline) or subsume it into an existing move with matching endpoints to boost its empirical Markov weight.
+
+![Learn Moves Workbench](docs/media/screen3-learn-moves.png)
+*Learn Moves: transcribing a sequence, previewing guessed Start → End nodes on the Markov HUD, and choosing Keep vs. Subsume.*
 
 ---
 
@@ -195,6 +232,10 @@ After resolving the key design questions—giving solo shines a dedicated `Shine
 ### Result
 * Re-ingesting all takes into `public/compas3dPack.json` (`12.87 MB`) produced **364 moves across 8 states** (including `Shine_B1` with 15 incoming, 1 loop, and 4 outgoing edges) and **1,726 empirical transitions**.
 * Verification checks confirmed **0 frames** below `0.25m` pelvis separation (min `0.310m`), **0 frames** with 3+ yellow hand links, **0** false `R2L` shoulder-wrap links in `Closed_B1 → Closed_B1`, and a clean production build (`tsc && vite build` in `1.58s`).
+
+| `Shine_B1` Separate Styling (`1.0m` spacing) | Animated Shine + 8-Beat Spin |
+| :---: | :---: |
+| ![Shine Separated View](docs/media/shine-separated.png) | ![Shine Separation GIF](docs/media/shine-separation.gif) |
 
 ---
 
