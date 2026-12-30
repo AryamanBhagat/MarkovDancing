@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { interpolateHeldLinks, trimAndNormalizeFrames } from "../engine/poseNormalize";
-import { DanceMove, HandLinkId, MarkovStateId, MoveSource } from "../types/dance";
+import { DanceMove, HandLinkId, MarkovStateId } from "../types/dance";
 
 const ALL_HAND_LINKS: Array<{ id: HandLinkId; label: string }> = [
   { id: "L2R", label: "Lead L ↔ Follow R" },
@@ -38,11 +38,6 @@ interface MoveStudioProps {
   onClearAllEdits: () => void;
   onPreviewHeldLinks?: (links: HandLinkId[] | undefined) => void;
 }
-
-const SOURCE_BADGE: Record<MoveSource, { label: string; bg: string }> = {
-  compas3d: { label: "mocap", bg: "#0f766e" },
-  uploaded: { label: "learned", bg: "#7c3aed" },
-};
 
 const StateField: React.FC<{
   label: string;
@@ -126,7 +121,6 @@ export const MoveStudio: React.FC<MoveStudioProps> = ({
   );
 
   const [search, setSearch] = useState("");
-  const [sourceFilter, setSourceFilter] = useState<"all" | MoveSource>("all");
 
   // Draft metadata fields for selected move
   const [draftName, setDraftName] = useState(selectedMove?.name ?? "");
@@ -208,7 +202,6 @@ export const MoveStudio: React.FC<MoveStudioProps> = ({
   const filteredMoves = useMemo(() => {
     const q = search.trim().toLowerCase();
     return moves.filter((m) => {
-      if (sourceFilter !== "all" && m.source !== sourceFilter) return false;
       if (!q) return true;
       return (
         m.name.toLowerCase().includes(q) ||
@@ -216,7 +209,7 @@ export const MoveStudio: React.FC<MoveStudioProps> = ({
         m.toState.toLowerCase().includes(q)
       );
     });
-  }, [moves, search, sourceFilter]);
+  }, [moves, search]);
 
   const buildUpdatedMove = (asNew: boolean): DanceMove | null => {
     if (!selectedMove) return null;
@@ -255,13 +248,13 @@ export const MoveStudio: React.FC<MoveStudioProps> = ({
 
     return {
       ...selectedMove,
-      id: asNew ? `uploaded_copy_${Date.now().toString(36)}` : selectedMove.id,
+      id: asNew ? `compas3d_studio_${Date.now().toString(36)}` : selectedMove.id,
       name: asNew && cleanName === selectedMove.name ? `${cleanName} (Trim)` : cleanName,
       fromState: cleanFrom,
       toState: cleanTo,
       durationBeats: draftDuration,
       weight: Math.max(0.1, Number(draftWeight) || 1),
-      source: asNew ? "uploaded" : selectedMove.source,
+      source: "compas3d",
       isShine: cleanFrom === "Shine_B1" && cleanTo === "Shine_B1" ? true : selectedMove.isShine,
       frames: framesWithLinks,
       endTransform,
@@ -313,16 +306,10 @@ export const MoveStudio: React.FC<MoveStudioProps> = ({
             onChange={(e) => setSearch(e.target.value)}
             style={{ flex: 1 }}
           />
-          <select value={sourceFilter} onChange={(e) => setSourceFilter(e.target.value as "all" | MoveSource)}>
-            <option value="all">All</option>
-            <option value="compas3d">Mocap</option>
-            <option value="uploaded">Learned</option>
-          </select>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 5, maxHeight: 165, overflowY: "auto" }}>
           {filteredMoves.map((move) => {
             const active = selectedMove?.id === move.id;
-            const badge = SOURCE_BADGE[move.source];
             const modified = isModified(move.id);
             return (
               <button
@@ -347,11 +334,11 @@ export const MoveStudio: React.FC<MoveStudioProps> = ({
                       fontSize: 10,
                       padding: "1px 6px",
                       borderRadius: 999,
-                      background: badge.bg,
+                      background: "#0f766e",
                       color: "#f9fafb",
                     }}
                   >
-                    {badge.label} · {move.durationBeats}b
+                    {move.durationBeats}b
                   </span>
                 </div>
                 <div style={{ fontSize: 11, color: "#9ca3af" }}>

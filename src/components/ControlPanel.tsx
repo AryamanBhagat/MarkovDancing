@@ -5,7 +5,6 @@ import {
   DanceMove,
   LeaderShineBehavior,
   MarkovStateId,
-  MoveSource,
   VarietyMode,
 } from "../types/dance";
 
@@ -18,12 +17,10 @@ interface ControlPanelProps {
   scoredMoves: ScoredMove[];
   queuedMoveId?: string | null;
   history: DanceMove[];
-  sourceFilter: "all" | "compas3d" | "uploaded";
   variety: VarietyMode;
   preventClipping: boolean;
   leaderShineBehavior: LeaderShineBehavior;
   packLoading?: boolean;
-  onSourceFilterChange: (filter: "all" | "compas3d" | "uploaded") => void;
   onVarietyChange: (variety: VarietyMode) => void;
   onTogglePreventClipping: (enabled: boolean) => void;
   onLeaderShineBehaviorChange: (behavior: LeaderShineBehavior) => void;
@@ -34,13 +31,7 @@ interface ControlPanelProps {
   onToggleEndless: () => void;
   onPlayHistory: () => void;
   onReset: () => void;
-  onClearLearned: () => void;
 }
-
-const SOURCE_BADGE: Record<MoveSource, { label: string; bg: string }> = {
-  compas3d: { label: "mocap", bg: "#0f766e" },
-  uploaded: { label: "learned", bg: "#7c3aed" },
-};
 
 export const ControlPanel: React.FC<ControlPanelProps> = ({
   mode,
@@ -51,12 +42,10 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   scoredMoves,
   queuedMoveId,
   history,
-  sourceFilter,
   variety,
   preventClipping,
   leaderShineBehavior,
   packLoading,
-  onSourceFilterChange,
   onVarietyChange,
   onTogglePreventClipping,
   onLeaderShineBehaviorChange,
@@ -67,7 +56,6 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   onToggleEndless,
   onPlayHistory,
   onReset,
-  onClearLearned,
 }) => {
   return (
     <aside
@@ -135,15 +123,6 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
           </span>
           <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
             <select
-              value={sourceFilter}
-              onChange={(e) => onSourceFilterChange(e.target.value as "all" | "compas3d" | "uploaded")}
-              style={{ fontSize: 11 }}
-            >
-              <option value="all">All Moves</option>
-              <option value="compas3d">CoMPAS3D Mocap</option>
-              <option value="uploaded">Learned Only</option>
-            </select>
-            <select
               value={variety}
               onChange={(e) => onVarietyChange(e.target.value as VarietyMode)}
               title="Controls how strongly Basic Step dominates vs exploring turns & patterns"
@@ -174,11 +153,10 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
             <div style={{ fontSize: 12, color: "#9ca3af" }}>
               {packLoading
                 ? "Loading CoMPAS3D motion-capture pack..."
-                : `No moves from ${currentState} in this filter. Switch to "All Moves", edit edges in Move Studio, or Reset.`}
+                : `No moves available from ${currentState}. Edit endpoints in Move Studio, or Reset.`}
             </div>
           )}
           {scoredMoves.map(({ move, probability, collision }) => {
-            const badge = SOURCE_BADGE[move.source];
             const canClick = mode === "deciding" || mode === "endless";
             const isQueued = queuedMoveId === move.id;
             return (
@@ -206,11 +184,11 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                       fontSize: 10,
                       padding: "2px 6px",
                       borderRadius: 999,
-                      background: collision ? "#991b1b" : badge.bg,
+                      background: collision ? "#991b1b" : "#0f766e",
                       color: "#f9fafb",
                     }}
                   >
-                    {collision ? "clip risk" : `${badge.label} · ${Math.round(probability * 100)}%`}
+                    {collision ? "clip risk" : `${Math.round(probability * 100)}%`}
                   </span>
                 </div>
                 <div style={{ fontSize: 11, color: "#9ca3af", marginTop: 2 }}>
@@ -282,11 +260,6 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
             </div>
           </div>
         </label>
-        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 2 }}>
-          <button type="button" onClick={onClearLearned} style={{ fontSize: 11 }}>
-            Clear Learned Transitions & Uploads
-          </button>
-        </div>
       </section>
     </aside>
   );

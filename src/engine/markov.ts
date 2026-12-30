@@ -4,7 +4,6 @@ import {
   DanceStyle,
   LeaderShineBehavior,
   MarkovStateId,
-  PoseFrame,
   SkeletonPose,
   SoloMoveClip,
   VarietyMode,
@@ -15,39 +14,12 @@ function baseMoveName(name: string): string {
   return name.replace(/\s*\(mocap\)\s*$/i, "").trim().toLowerCase();
 }
 
-const STORAGE_MOVES_KEY = "markovdancing_learned_moves_v1";
-const STORAGE_TRANSITIONS_KEY = "markovdancing_learned_transitions_v1";
+const LEGACY_STORAGE_MOVES_KEY = "markovdancing_learned_moves_v1";
+const LEGACY_STORAGE_TRANSITIONS_KEY = "markovdancing_learned_transitions_v1";
 const STORAGE_OVERRIDES_KEY = "markovdancing_studio_overrides_v1";
 
 function cloneMove(move: DanceMove): DanceMove {
   return JSON.parse(JSON.stringify(move)) as DanceMove;
-}
-
-/** Mean per-joint L2 distance between two moves with identical beat duration */
-function moveTrajectoryDistance(a: DanceMove, b: DanceMove): number {
-  if (a.frames.length === 0 || b.frames.length === 0 || a.durationBeats !== b.durationBeats) {
-    return Infinity;
-  }
-  const n = Math.min(a.frames.length, b.frames.length);
-  const joints = Object.keys(a.frames[0].lead) as Array<keyof SkeletonPose>;
-  let total = 0;
-  let count = 0;
-  for (let i = 0; i < n; i++) {
-    const fa: PoseFrame = a.frames[i];
-    const fb: PoseFrame = b.frames[i];
-    for (const role of ["lead", "follow"] as const) {
-      for (const j of joints) {
-        const pa = fa[role][j];
-        const pb = fb[role][j];
-        const dx = pa[0] - pb[0];
-        const dy = pa[1] - pb[1];
-        const dz = pa[2] - pb[2];
-        total += Math.sqrt(dx * dx + dy * dy + dz * dz);
-        count++;
-      }
-    }
-  }
-  return count > 0 ? total / count : Infinity;
 }
 
 export interface ScoredMove {
@@ -63,7 +35,6 @@ export class DanceMarkovGraph {
   private overrides: Map<string, DanceMove> = new Map();
   private transitions: Record<string, Record<string, number>> = {};
   private soloLibrary: DancePack["soloLibrary"] | null = null;
-  private storageTransitionsLoaded = false;
 
   constructor(initialMoves: DanceMove[] = []) {
     for (const m of initialMoves) {
@@ -102,24 +73,15 @@ export class DanceMarkovGraph {
   loadFromStorage(): void {
     if (typeof window === "undefined") return;
     try {
-      const rawMoves = window.localStorage.getItem(STORAGE_MOVES_KEY);
-      if (rawMoves) {
-        const parsed = JSON.parse(rawMoves) as DanceMove[];
-        for (const m of parsed) {
-          const idx = this.moves.findIndex((existing) => existing.id === m.id);
-          if (idx >= 0) {
-            this.moves[idx] = m;
-          } else {
-            this.moves.push(m);
-          }
-        }
-      }
+      // Remove any legacy learned/uploaded localStorage state from earlier versions
+      window.localStorage.removeItem(LEGACY_STORAGE_MOVES_KEY);
+      window.localStorage.removeItem(LEGACY_STORAGE_TRANSITIONS_KEY);
 
       const rawOverrides = window.localStorage.getItem(STORAGE_OVERRIDES_KEY);
       if (rawOverrides) {
         const parsedOverrides = JSON.parse(rawOverrides) as Array<DanceMove & { source: string }>;
         for (const m of parsedOverrides) {
-          if ((m.source as string) === "builtin") continue;
+          if (m.source !== "compas3d") continue;
           this.overrides.set(m.id, m);
           const idx = this.moves.findIndex((existing) => existing.id === m.id);
           if (idx >= 0) {
@@ -129,20 +91,6 @@ export class DanceMarkovGraph {
           }
         }
       }
-
-      if (!this.storageTransitionsLoaded) {
-        const rawTrans = window.localStorage.getItem(STORAGE_TRANSITIONS_KEY);
-        if (rawTrans) {
-          const parsedT = JSON.parse(rawTrans) as Record<string, Record<string, number>>;
-          for (const [prevId, targets] of Object.entries(parsedT)) {
-            if (!this.transitions[prevId]) this.transitions[prevId] = {};
-            for (const [nextId, count] of Object.entries(targets)) {
-              this.transitions[prevId][nextId] = (this.transitions[prevId][nextId] ?? 0) + count;
-            }
-          }
-        }
-        this.storageTransitionsLoaded = true;
-      }
     } catch {
       // Ignore malformed storage entries
     }
@@ -151,28 +99,17 @@ export class DanceMarkovGraph {
   saveToStorage(): void {
     if (typeof window === "undefined") return;
     try {
-      const uploaded = this.moves.filter((m) => m.source === "uploaded");
-      window.localStorage.setItem(STORAGE_MOVES_KEY, JSON.stringify(uploaded));
       window.localStorage.setItem(
         STORAGE_OVERRIDES_KEY,
         JSON.stringify(Array.from(this.overrides.values()))
       );
-      window.localStorage.setItem(STORAGE_TRANSITIONS_KEY, JSON.stringify(this.transitions));
     } catch {
       // Ignore storage quota errors
     }
   }
 
-  clearLearned(): void {
-    this.moves = this.moves.filter((m) => m.source !== "uploaded");
-    this.transitions = {};
-    if (typeof window !== "undefined") {
-      window.localStorage.removeItem(STORAGE_MOVES_KEY);
-      window.localStorage.removeItem(STORAGE_TRANSITIONS_KEY);
-    }
-  }
-
   clearStudioEdits(): void {
+    this.moves = this.moves.filter((m) => this.originals.has(m.id));
     for (const [id, orig] of this.originals.entries()) {
       const idx = this.moves.findIndex((m) => m.id === id);
       if (idx >= 0) this.moves[idx] = cloneMove(orig);
@@ -231,14 +168,13 @@ export class DanceMarkovGraph {
     } else {
       this.moves.push(updated);
     }
-    if (this.originals.has(updated.id)) {
-      this.overrides.set(updated.id, updated);
-    }
+    this.overrides.set(updated.id, updated);
     this.saveToStorage();
   }
 
   saveMoveAsNew(newMove: DanceMove): void {
     this.moves.push(newMove);
+    this.overrides.set(newMove.id, newMove);
     this.saveToStorage();
   }
 
@@ -255,6 +191,7 @@ export class DanceMarkovGraph {
     }
     const before = this.moves.length;
     this.moves = this.moves.filter((m) => m.id !== id);
+    this.overrides.delete(id);
     if (this.moves.length < before) {
       this.saveToStorage();
       return "deleted";
@@ -378,91 +315,18 @@ export class DanceMarkovGraph {
     return scored[scored.length - 1].move;
   }
 
-  recordTransition(prevMoveId: string | null | undefined, nextMoveId: string, persist = true): void {
+  recordTransition(prevMoveId: string | null | undefined, nextMoveId: string): void {
     if (!prevMoveId) return;
     if (!this.transitions[prevMoveId]) this.transitions[prevMoveId] = {};
     this.transitions[prevMoveId][nextMoveId] = (this.transitions[prevMoveId][nextMoveId] ?? 0) + 1;
-    if (persist) this.saveToStorage();
   }
 
-  /**
-   * Returns existing moves ordered by endpoint match first, then trajectory similarity.
-   * Used by Screen 3 (Learn Moves) when deciding whether to subsume a transcribed move.
-   */
-  findSimilarMoves(
-    candidate: DanceMove,
-    targetFromState: MarkovStateId = candidate.fromState,
-    targetToState: MarkovStateId = candidate.toState,
-    limit = 6
-  ): Array<{ move: DanceMove; sameEndpoints: boolean; distance: number }> {
-    return this.moves
-      .filter((m) => m.style === candidate.style)
-      .map((move) => ({
-        move,
-        sameEndpoints: move.fromState === targetFromState && move.toState === targetToState,
-        distance: moveTrajectoryDistance(move, candidate),
-      }))
-      .sort((a, b) => {
-        if (a.sameEndpoints !== b.sameEndpoints) return a.sameEndpoints ? -1 : 1;
-        return a.distance - b.distance;
-      })
-      .slice(0, limit);
-  }
-
-  /**
-   * Subsumes a newly transcribed observation into an existing move edge,
-   * boosting its empirical sampleCount and Markov weight.
-   */
-  subsumeIntoMove(targetMoveId: string): DanceMove | null {
-    const target = this.moves.find((m) => m.id === targetMoveId);
-    if (!target) return null;
-    const updated: DanceMove = {
-      ...target,
-      sampleCount: (target.sampleCount ?? 1) + 1,
-      weight: Math.max(target.weight, 1) + 1,
-    };
-    this.saveMoveEdit(updated);
-    return updated;
-  }
-
-  /**
-   * Adds a new move explicitly as its own distinct Markov edge without auto-merging.
-   */
-  addMoveExact(move: DanceMove, persist = true): DanceMove {
-    const unique = this.moves.some((m) => m.id === move.id)
-      ? { ...move, id: `${move.id}_${Date.now().toString(36)}` }
-      : move;
-    this.moves.push(unique);
-    if (persist) this.saveToStorage();
-    return unique;
-  }
-
-  /**
-   * Adds a new move or merges into an existing similar move at the same
-   * (fromState, toState) edge—boosting its Markov weight instead of duplicating.
-   */
   addMove(move: DanceMove, persist = true): { mergedInto?: DanceMove; added?: DanceMove } {
     const exactIdx = this.moves.findIndex((m) => m.id === move.id);
     if (exactIdx >= 0) {
       this.moves[exactIdx] = move;
       if (persist) this.saveToStorage();
       return { mergedInto: move };
-    }
-
-    if (move.source === "uploaded") {
-      const sameEdge = this.moves.filter(
-        (m) => m.style === move.style && m.fromState === move.fromState && m.toState === move.toState
-      );
-      for (const existing of sameEdge) {
-        const sameName = existing.name.toLowerCase() === move.name.toLowerCase();
-        const dist = moveTrajectoryDistance(existing, move);
-        if (sameName || dist < 0.14) {
-          existing.sampleCount = (existing.sampleCount ?? 1) + 1;
-          existing.weight = Math.max(existing.weight, 1) + 1;
-          if (persist) this.saveToStorage();
-          return { mergedInto: existing };
-        }
-      }
     }
 
     this.moves.push(move);

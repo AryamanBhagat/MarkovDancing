@@ -67,7 +67,7 @@ export type KnownMarkovStateId =
 /** Extensible state identifier allowing auto-discovered states */
 export type MarkovStateId = KnownMarkovStateId | (string & {});
 
-export type MoveSource = "compas3d" | "uploaded";
+export type MoveSource = "compas3d";
 
 export interface DanceMove {
   id: string;

@@ -13,7 +13,6 @@ import {
   resolveTorsoCollision,
 } from "./engine/poseNormalize";
 import { ControlPanel } from "./components/ControlPanel";
-import { LearnMoves } from "./components/LearnMoves";
 import { MarkovGraphHud } from "./components/MarkovGraphHud";
 import { MoveStudio } from "./components/MoveStudio";
 import {
@@ -30,7 +29,7 @@ import {
   Vec3,
 } from "./types/dance";
 
-type ActiveScreen = "performance" | "studio" | "learn";
+type ActiveScreen = "performance" | "studio";
 
 const RESIDUAL_DECAY_BEATS = 1.5;
 
@@ -75,7 +74,6 @@ export const App: React.FC = () => {
     g.loadFromStorage();
     return g;
   }, []);
-  const [packMoves, setPackMoves] = useState<DanceMove[]>([]);
   const [packLoading, setPackLoading] = useState(true);
   const metronome = useMemo(() => new SalsaMetronome(), []);
 
@@ -87,7 +85,6 @@ export const App: React.FC = () => {
         if (cancelled) return;
         graph.loadPack(pack);
         graph.loadFromStorage();
-        setPackMoves(pack.moves);
         if (pack.moves.length > 0) {
           setStudioMoveId((prev) => prev || pack.moves[0].id);
           setTrimEnd((prev) => prev || pack.moves[0].durationBeats);
@@ -108,7 +105,6 @@ export const App: React.FC = () => {
   const [currentState, setCurrentState] = useState<MarkovStateId>("Closed_B1");
   const [bpm, setBpm] = useState(160);
   const [muted, setMuted] = useState(false);
-  const [sourceFilter, setSourceFilter] = useState<"all" | "compas3d" | "uploaded">("all");
   const [variety, setVariety] = useState<VarietyMode>("balanced");
   const [preventClipping, setPreventClipping] = useState<boolean>(() => {
     if (typeof window === "undefined") return true;
@@ -172,45 +168,6 @@ export const App: React.FC = () => {
     [allMoves, studioMoveId]
   );
 
-  // Screen 3: Learn Moves state
-  const [learnQueue, setLearnQueue] = useState<DanceMove[]>([]);
-  const [learnBeat, setLearnBeat] = useState(0);
-  const [learnPlaying, setLearnPlaying] = useState(false);
-  const [learnCycle, setLearnCycle] = useState(0);
-  const [learnDraftName, setLearnDraftName] = useState("");
-  const [learnDraftFrom, setLearnDraftFrom] = useState("Closed_B1");
-  const [learnDraftTo, setLearnDraftTo] = useState("Closed_B1");
-  const sampleIdxRef = useRef(0);
-
-  const activeLearnCandidate = learnQueue[0] ?? null;
-
-  useEffect(() => {
-    if (!activeLearnCandidate) {
-      setLearnPlaying(false);
-      setLearnBeat(0);
-      return;
-    }
-    setLearnDraftName(activeLearnCandidate.name);
-    setLearnDraftFrom(activeLearnCandidate.fromState);
-    setLearnDraftTo(activeLearnCandidate.toState);
-    setLearnBeat(0);
-    setLearnPlaying(true);
-  }, [activeLearnCandidate]);
-
-  const allowedSources = useMemo(() => {
-    if (sourceFilter === "all") return undefined;
-    if (sourceFilter === "compas3d") return new Set<DanceMove["source"]>(["compas3d"]);
-    return new Set<DanceMove["source"]>(["uploaded"]);
-  }, [sourceFilter]);
-
-  const filteredPackMoves = useMemo(
-    () =>
-      allowedSources
-        ? allMoves.filter((m) => allowedSources.has(m.source))
-        : allMoves,
-    [allMoves, allowedSources]
-  );
-
   const prevMoveId = history.length > 0 ? history[history.length - 1].id : null;
 
   const scoredMoves = useMemo(
@@ -219,17 +176,17 @@ export const App: React.FC = () => {
         currentState,
         "salsa_on1",
         prevMoveId,
-        allowedSources,
+        undefined,
         history,
         variety,
         lastRenderedPoseRef.current
-      ? preventClipping
-        ? lastRenderedPoseRef.current
-        : null
-      : null
+          ? preventClipping
+            ? lastRenderedPoseRef.current
+            : null
+          : null
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [graph, currentState, prevMoveId, allowedSources, history, variety, preventClipping, graphVersion]
+    [graph, currentState, prevMoveId, history, variety, preventClipping, graphVersion]
   );
 
   const allStates = useMemo(
@@ -376,7 +333,7 @@ export const App: React.FC = () => {
                   nextState,
                   "salsa_on1",
                   activeMove.id,
-                  allowedSources,
+                  undefined,
                   recentWithActive,
                   variety,
                   preventClipping ? { lead: endLead, follow: endFollow } : null
@@ -407,7 +364,7 @@ export const App: React.FC = () => {
       cancelled = true;
       cancelAnimationFrame(rafId);
     };
-  }, [screen, mode, activeMove, moveSeq, bpm, currentState, history, metronome, graph, allowedSources, variety, preventClipping]);
+  }, [screen, mode, activeMove, moveSeq, bpm, currentState, history, metronome, graph, variety, preventClipping]);
 
   // Move Studio playback loop
   useEffect(() => {
@@ -445,34 +402,6 @@ export const App: React.FC = () => {
     return () => cancelAnimationFrame(rafId);
   }, [screen, studioPlaying, selectedStudioMove, bpm, studioSpeed, studioLoop, studioLoopTrimmed, trimStart, trimEnd]);
 
-  // Screen 3: Learn Moves playback loop
-  useEffect(() => {
-    if (screen !== "learn" || !learnPlaying || !activeLearnCandidate) return;
-
-    let rafId = 0;
-    let lastTime = performance.now();
-
-    const tick = (now: number) => {
-      const dtSec = (now - lastTime) / 1000;
-      lastTime = now;
-      const beatsPerSec = (bpm / 60) * 0.75;
-
-      setLearnBeat((prev) => {
-        const next = prev + dtSec * beatsPerSec;
-        if (next >= activeLearnCandidate.durationBeats) {
-          setLearnCycle((c) => c + 1);
-          return 0;
-        }
-        return next;
-      });
-
-      rafId = requestAnimationFrame(tick);
-    };
-
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [screen, learnPlaying, activeLearnCandidate, bpm]);
-
   const handleSwitchScreen = (next: ActiveScreen) => {
     if (next === screen) return;
     // Pause active playback cleanly when switching tabs
@@ -484,9 +413,6 @@ export const App: React.FC = () => {
     }
     if (screen === "studio" && studioPlaying) {
       setStudioPlaying(false);
-    }
-    if (screen === "learn" && learnPlaying) {
-      setLearnPlaying(false);
     }
     setScreen(next);
   };
@@ -528,7 +454,7 @@ export const App: React.FC = () => {
       currentState,
       "salsa_on1",
       prevMoveId,
-      allowedSources,
+      undefined,
       history,
       variety,
       preventClipping ? lastRenderedPoseRef.current : null
@@ -541,7 +467,7 @@ export const App: React.FC = () => {
       currentState,
       "salsa_on1",
       prevMoveId,
-      allowedSources,
+      undefined,
       history,
       variety,
       preventClipping ? lastRenderedPoseRef.current : null
@@ -595,11 +521,6 @@ export const App: React.FC = () => {
     lastTriggeredBeatRef.current = -1;
   };
 
-  const handleClearLearned = () => {
-    graph.clearLearned();
-    setGraphVersion((v) => v + 1);
-  };
-
   const handleToggleMute = () => {
     const next = !muted;
     setMuted(next);
@@ -612,110 +533,6 @@ export const App: React.FC = () => {
     setTrimStart(0);
     setTrimEnd(move.durationBeats);
     setStudioPlaying(false);
-  };
-
-  const handleTranscribeDataset = async (params: {
-    leaderNpz: File | null;
-    followerNpz: File | null;
-    annotationsTxt: File | null;
-    videoMp4: File | null;
-    hfSequence: string;
-  }): Promise<void> => {
-    const formData = new FormData();
-    if (params.leaderNpz && params.followerNpz && params.annotationsTxt) {
-      formData.append("leader_npz", params.leaderNpz);
-      formData.append("follower_npz", params.followerNpz);
-      formData.append("annotations_txt", params.annotationsTxt);
-      if (params.videoMp4) formData.append("video_mp4", params.videoMp4);
-    } else {
-      formData.append("hf_sequence", params.hfSequence);
-    }
-
-    const res = await fetch("/api/ingest-dataset", { method: "POST", body: formData });
-    if (!res.ok) {
-      let detail = `Ingest server error (${res.status}). Start ingest/extract_move.py first.`;
-      try {
-        const body = (await res.json()) as { detail?: string };
-        if (body.detail) detail = body.detail;
-      } catch {
-        // Keep fallback
-      }
-      throw new Error(detail);
-    }
-    const data = (await res.json()) as { candidates: DanceMove[] };
-    setLearnQueue(data.candidates);
-  };
-
-  const handleTranscribeMp4 = async (params: {
-    videoMp4: File;
-    nameHint: string;
-    durationBeats: 4 | 8;
-    startSec: number;
-  }): Promise<void> => {
-    const formData = new FormData();
-    formData.append("file", params.videoMp4);
-    formData.append("name", params.nameHint);
-    formData.append("from_state", "auto");
-    formData.append("to_state", "auto");
-    formData.append("duration_beats", String(params.durationBeats));
-    formData.append("bpm", String(bpm));
-    formData.append("start_sec", String(params.startSec));
-
-    const res = await fetch("/api/ingest-move", { method: "POST", body: formData });
-    if (!res.ok) {
-      let detail = `Ingest server error (${res.status}). Start ingest/extract_move.py first.`;
-      try {
-        const body = (await res.json()) as { detail?: string };
-        if (body.detail) detail = body.detail;
-      } catch {
-        // Keep fallback
-      }
-      throw new Error(detail);
-    }
-    const candidate = (await res.json()) as DanceMove;
-    setLearnQueue([candidate]);
-  };
-
-  const handleLoadSampleTranscription = () => {
-    const poolSource = packMoves.length > 0 ? packMoves : allMoves;
-    if (poolSource.length === 0) return;
-    const pool = poolSource.filter((m) => !m.name.startsWith("Basic Step"));
-    const sourcePool = pool.length > 0 ? pool : poolSource;
-    const picked = sourcePool[sampleIdxRef.current % sourcePool.length];
-    sampleIdxRef.current += 1;
-    const sampleCandidate: DanceMove = {
-      ...picked,
-      id: `sample_cand_${Date.now().toString(36)}`,
-      source: "uploaded",
-      sampleCount: 1,
-      weight: 1,
-    };
-    setLearnQueue([sampleCandidate]);
-  };
-
-  const advanceLearnQueue = () => {
-    setLearnQueue((q) => q.slice(1));
-  };
-
-  const handleKeepCandidateAsNew = () => {
-    if (!activeLearnCandidate) return;
-    const finalMove: DanceMove = {
-      ...activeLearnCandidate,
-      id: `uploaded_${Date.now().toString(36)}`,
-      name: learnDraftName.trim() || activeLearnCandidate.name,
-      fromState: learnDraftFrom.trim() || activeLearnCandidate.fromState,
-      toState: learnDraftTo.trim() || activeLearnCandidate.toState,
-      source: "uploaded",
-    };
-    graph.addMoveExact(finalMove);
-    setGraphVersion((v) => v + 1);
-    advanceLearnQueue();
-  };
-
-  const handleSubsumeCandidate = (targetMoveId: string) => {
-    graph.subsumeIntoMove(targetMoveId);
-    setGraphVersion((v) => v + 1);
-    advanceLearnQueue();
   };
 
   let leadPose: SkeletonPose;
@@ -733,19 +550,6 @@ export const App: React.FC = () => {
       studioHeldLinksPreview !== undefined
         ? studioHeldLinksPreview
         : interpolateHeldLinks(selectedStudioMove.frames, studioBeat);
-  } else if (screen === "learn") {
-    if (activeLearnCandidate) {
-      leadPose = interpolatePose(activeLearnCandidate.frames, learnBeat, "lead");
-      followPose = interpolatePose(activeLearnCandidate.frames, learnBeat, "follow");
-      stageHeldLinks = interpolateHeldLinks(activeLearnCandidate.frames, learnBeat);
-    } else {
-      const idle = makeStateIdlePose("Closed_B1");
-      leadPose = idle.lead;
-      followPose = idle.follow;
-      stageHeldLinks = ["L2R"];
-    }
-    stagePos = [0, 0, 0];
-    stageYaw = 0;
   } else if (activeMove) {
     const isShineMove = Boolean(
       activeMove.isShine || (activeMove.fromState === "Shine_B1" && activeMove.toState === "Shine_B1")
@@ -832,21 +636,6 @@ export const App: React.FC = () => {
           >
             Move Studio ({allMoves.length})
           </button>
-          <button
-            type="button"
-            onClick={() => handleSwitchScreen("learn")}
-            style={{
-              padding: "5px 12px",
-              borderRadius: 6,
-              border: "1px solid #2e3442",
-              background: screen === "learn" ? "#0284c7" : "#1e222b",
-              color: "#f9fafb",
-              fontWeight: screen === "learn" ? 600 : 400,
-              cursor: "pointer",
-            }}
-          >
-            Learn Moves{learnQueue.length > 0 ? ` (${learnQueue.length})` : ""}
-          </button>
         </div>
       </header>
 
@@ -864,66 +653,46 @@ export const App: React.FC = () => {
                 ? studioPlaying
                   ? `studio-${selectedStudioMove?.id ?? ""}-${studioCycle}`
                   : undefined
-                : screen === "learn"
-                  ? learnPlaying
-                    ? `learn-${activeLearnCandidate?.id ?? ""}-${learnCycle}`
-                    : undefined
-                  : activeMove
-                    ? `perf-bar-${expressionBar}`
-                    : undefined
+                : activeMove
+                  ? `perf-bar-${expressionBar}`
+                  : undefined
             }
             hudTitle={
               screen === "studio"
                 ? selectedStudioMove?.name ?? "Move Studio"
-                : screen === "learn"
-                  ? activeLearnCandidate
-                    ? learnDraftName || activeLearnCandidate.name
-                    : "Learn Moves"
-                  : activeMove
-                    ? activeMove.name
-                    : `Ready (${currentState})`
+                : activeMove
+                  ? activeMove.name
+                  : `Ready (${currentState})`
             }
             hudSubtitle={
               screen === "studio"
                 ? `Beat ${studioBeat.toFixed(2)} / ${selectedStudioMove?.durationBeats ?? 8}`
-                : screen === "learn"
-                  ? activeLearnCandidate
-                    ? `Transcribed: ${learnDraftFrom} → ${learnDraftTo} · Beat ${learnBeat.toFixed(2)} / ${activeLearnCandidate.durationBeats}`
-                    : "Upload dataset (.npz + .txt) or MP4 to transcribe & map nodes"
-                  : activeMove
-                    ? `${activeMove.fromState} → ${activeMove.toState} · Beat ${displayBeat}`
-                    : "Pick a move, Random, or Endless"
+                : activeMove
+                  ? `${activeMove.fromState} → ${activeMove.toState} · Beat ${displayBeat}`
+                  : "Pick a move, Random, or Endless"
             }
           />
           <MarkovGraphHud
-            moves={screen === "performance" ? filteredPackMoves : allMoves}
+            moves={allMoves}
             currentState={
               screen === "studio"
                 ? selectedStudioMove?.fromState ?? currentState
-                : screen === "learn"
-                  ? (activeLearnCandidate ? learnDraftFrom : currentState)
-                  : currentState
+                : currentState
             }
             activeFromState={
               screen === "studio"
                 ? selectedStudioMove?.fromState ?? null
-                : screen === "learn"
-                  ? (activeLearnCandidate ? learnDraftFrom : null)
-                  : activeMove?.fromState ?? null
+                : activeMove?.fromState ?? null
             }
             activeToState={
               screen === "studio"
                 ? selectedStudioMove?.toState ?? null
-                : screen === "learn"
-                  ? (activeLearnCandidate ? learnDraftTo : null)
-                  : activeMove?.toState ?? null
+                : activeMove?.toState ?? null
             }
             activeMoveName={
               screen === "studio"
                 ? selectedStudioMove?.name ?? null
-                : screen === "learn"
-                  ? (activeLearnCandidate ? learnDraftName || activeLearnCandidate.name : null)
-                  : activeMove?.name ?? null
+                : activeMove?.name ?? null
             }
             queuedFromState={screen === "performance" ? queuedMove?.fromState ?? null : null}
             queuedToState={screen === "performance" ? queuedMove?.toState ?? null : null}
@@ -943,7 +712,7 @@ export const App: React.FC = () => {
                     activeMove.toState,
                     "salsa_on1",
                     activeMove.id,
-                    allowedSources,
+                    undefined,
                     history,
                     variety,
                     preventClipping
@@ -965,12 +734,10 @@ export const App: React.FC = () => {
             }
             queuedMoveId={queuedMove?.id ?? null}
             history={history}
-            sourceFilter={sourceFilter}
             variety={variety}
             preventClipping={preventClipping}
             leaderShineBehavior={leaderShineBehavior}
             packLoading={packLoading}
-            onSourceFilterChange={setSourceFilter}
             onVarietyChange={setVariety}
             onTogglePreventClipping={(next) => {
               setPreventClipping(next);
@@ -991,9 +758,8 @@ export const App: React.FC = () => {
             onToggleEndless={handleToggleEndless}
             onPlayHistory={handlePlayHistory}
             onReset={handleReset}
-            onClearLearned={handleClearLearned}
           />
-        ) : screen === "studio" ? (
+        ) : (
           <MoveStudio
             moves={allMoves}
             allStates={allStates}
@@ -1063,38 +829,6 @@ export const App: React.FC = () => {
               }
             }}
             onPreviewHeldLinks={setStudioHeldLinksPreview}
-          />
-        ) : (
-          <LearnMoves
-            allStates={allStates}
-            existingMoves={allMoves}
-            bpm={bpm}
-            candidateQueue={learnQueue}
-            activeCandidate={activeLearnCandidate}
-            candidateBeat={learnBeat}
-            playing={learnPlaying}
-            draftName={learnDraftName}
-            draftFrom={learnDraftFrom}
-            draftTo={learnDraftTo}
-            similarMatches={
-              activeLearnCandidate
-                ? graph.findSimilarMoves(activeLearnCandidate, learnDraftFrom, learnDraftTo)
-                : []
-            }
-            onDraftNameChange={setLearnDraftName}
-            onDraftFromChange={setLearnDraftFrom}
-            onDraftToChange={setLearnDraftTo}
-            onScrubBeat={(b) => {
-              setLearnPlaying(false);
-              setLearnBeat(b);
-            }}
-            onTogglePlay={() => setLearnPlaying((p) => !p)}
-            onTranscribeDataset={handleTranscribeDataset}
-            onTranscribeMp4={handleTranscribeMp4}
-            onLoadSampleTranscription={handleLoadSampleTranscription}
-            onKeepAsNew={handleKeepCandidateAsNew}
-            onSubsumeInto={handleSubsumeCandidate}
-            onSkipCandidate={advanceLearnQueue}
           />
         )}
       </div>
