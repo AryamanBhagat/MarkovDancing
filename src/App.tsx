@@ -15,6 +15,7 @@ import {
 import { ControlPanel } from "./components/ControlPanel";
 import { MarkovGraphHud } from "./components/MarkovGraphHud";
 import { MoveStudio } from "./components/MoveStudio";
+import { QuickTutorialModal } from "./components/QuickTutorialModal";
 import {
   AppMode,
   DanceMove,
@@ -589,6 +590,16 @@ export const App: React.FC = () => {
       ? 5
       : 1;
 
+  const [showTutorial, setShowTutorial] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return window.localStorage.getItem("markovdancing_tutorial_seen_v1") !== "true";
+  });
+  const handleCloseTutorial = () => {
+    setShowTutorial(false);
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem("markovdancing_tutorial_seen_v1", "true");
+    }
+  };
   const [viewportWidth, setViewportWidth] = useState(() =>
     typeof window !== "undefined" ? window.innerWidth : 1280
   );
@@ -650,6 +661,24 @@ export const App: React.FC = () => {
             }}
           >
             {isStacked ? `Studio (${allMoves.length})` : `Move Studio (${allMoves.length})`}
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowTutorial(true)}
+            aria-label="Open quick tutorial"
+            title="Quick Tutorial"
+            style={{
+              padding: isStacked ? "4px 9px" : "5px 10px",
+              borderRadius: 6,
+              border: "1px solid #2e3442",
+              background: "#1e222b",
+              color: "#38bdf8",
+              fontSize: isStacked ? 12 : 13,
+              fontWeight: 600,
+              cursor: "pointer",
+            }}
+          >
+            {isStacked ? "?" : "? Help"}
           </button>
         </div>
       </header>
@@ -868,6 +897,21 @@ export const App: React.FC = () => {
           />
         )}
       </div>
+
+      <QuickTutorialModal
+        open={showTutorial}
+        canStartEndless={!packLoading && scoredMoves.length > 0}
+        onClose={handleCloseTutorial}
+        onStartEndless={() => {
+          if (screen !== "performance") {
+            setStudioPlaying(false);
+            setScreen("performance");
+          }
+          if (mode === "deciding") {
+            handleToggleEndless();
+          }
+        }}
+      />
     </div>
   );
 };
