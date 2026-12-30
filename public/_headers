@@ -1,0 +1,25 @@
+# Global security headers for MarkovDancing (Cloudflare Pages static deploy)
+/*
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+
+# Immutable cache for Vite content-hashed JS/CSS bundles
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Cache large CoMPAS3D mocap pack and exclude raw JSON from search indexes
+/compas3dPack.json
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+  X-Robots-Tag: noindex
+
+# Always revalidate HTML entrypoints so new deployments activate cleanly
+/
+  Cache-Control: public, max-age=0, must-revalidate
+
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate

@@ -2,6 +2,7 @@ import {
   DanceMove,
   HandLinkId,
   JointName,
+  MarkovStateId,
   PoseFrame,
   SkeletonPose,
   SoloPoseFrame,
@@ -520,4 +521,69 @@ export function resolveRuntimeHandLinks(
 
   tracker.active = new Set(chosen);
   return chosen;
+}
+
+function buildNeutralStance(zOffset: number, yaw: number, style: "closed_lead" | "closed_follow" | "open_2h" | "open_l2r_lead" | "open_l2r_follow" | "shine"): SkeletonPose {
+  const cos = Math.cos(yaw);
+  const sin = Math.sin(yaw);
+  const pt = (lx: number, ly: number, lz: number): Vec3 => [
+    lx * cos + lz * sin,
+    ly,
+    zOffset - lx * sin + lz * cos,
+  ];
+  let lElbow = pt(0.24, 1.12, 0.12);
+  let lWrist = pt(0.18, 1.08, 0.24);
+  let rElbow = pt(-0.24, 1.12, 0.12);
+  let rWrist = pt(-0.18, 1.08, 0.24);
+  if (style === "closed_lead") {
+    lElbow = pt(0.28, 1.16, 0.18);
+    lWrist = pt(0.22, 1.24, 0.42);
+    rElbow = pt(-0.28, 1.18, 0.2);
+    rWrist = pt(-0.16, 1.28, 0.52);
+  } else if (style === "closed_follow") {
+    rElbow = pt(-0.28, 1.16, 0.18);
+    rWrist = pt(-0.22, 1.24, 0.42);
+    lElbow = pt(0.24, 1.26, 0.24);
+    lWrist = pt(0.16, 1.4, 0.48);
+  } else if (style === "open_l2r_lead") {
+    lElbow = pt(0.26, 1.1, 0.18);
+    lWrist = pt(0.2, 1.12, 0.42);
+  } else if (style === "open_l2r_follow") {
+    rElbow = pt(-0.26, 1.1, 0.18);
+    rWrist = pt(-0.2, 1.12, 0.42);
+  } else if (style === "open_2h") {
+    lElbow = pt(0.26, 1.1, 0.18);
+    lWrist = pt(0.18, 1.12, 0.42);
+    rElbow = pt(-0.26, 1.1, 0.18);
+    rWrist = pt(-0.18, 1.12, 0.42);
+  }
+  return {
+    pelvis: pt(0, 0.9, 0),
+    chest: pt(0, 1.36, 0),
+    head: pt(0, 1.64, 0),
+    lShoulder: pt(0.17, 1.38, 0),
+    lElbow,
+    lWrist,
+    rShoulder: pt(-0.17, 1.38, 0),
+    rElbow,
+    rWrist,
+    lHip: pt(0.1, 0.85, 0),
+    lKnee: pt(0.1, 0.47, 0.02),
+    lAnkle: pt(0.1, 0.05, 0),
+    rHip: pt(-0.1, 0.85, 0),
+    rKnee: pt(-0.1, 0.47, 0.02),
+    rAnkle: pt(-0.1, 0.05, 0),
+  };
+}
+
+/** Static resting stance aligned to a Markov boundary state (used only before moves start). */
+export function makeStateIdlePose(state: MarkovStateId): { lead: SkeletonPose; follow: SkeletonPose } {
+  const isClosed = state === "Closed_B1";
+  const is2H = state === "Open_2H_B1";
+  const isShine = state === "Shine_B1";
+  const zDist = isShine ? 0.52 : isClosed ? 0.36 : 0.48;
+  return {
+    lead: buildNeutralStance(-zDist, 0, isShine ? "shine" : isClosed ? "closed_lead" : is2H ? "open_2h" : "open_l2r_lead"),
+    follow: buildNeutralStance(zDist, Math.PI, isShine ? "shine" : isClosed ? "closed_follow" : is2H ? "open_2h" : "open_l2r_follow"),
+  };
 }

@@ -14,7 +14,6 @@ interface MarkovGraphHudProps {
 const SHORT_LABELS: Record<string, string> = {
   Closed_B1: "Closed",
   Open_L2R_B1: "Open L2R",
-  Open_L2R_B5: "Open B5",
   Open_2H_B1: "Open 2H",
   Crossed_R2R_B1: "Cross R2R",
   Crossed_2H_B1: "Cross 2H",
@@ -112,7 +111,7 @@ export const MarkovGraphHud: React.FC<MarkovGraphHudProps> = ({
       "Crossed_2H_B1",
       "Hammerlock_L_B1",
       "Hammerlock_R_B1",
-      "Open_L2R_B5",
+      "Shine_B1",
     ];
     const ordered = Array.from(stateSet).sort((a, b) => {
       const ia = priority.indexOf(a);

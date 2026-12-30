@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { STARTER_SALSA_MOVES, STARTER_SOLO_LIBRARY, makeStateIdlePose } from "./data/starterMoves";
 import { DanceMarkovGraph } from "./engine/markov";
 import { SalsaMetronome } from "./engine/metronome";
 import { DanceStage, interpolatePose } from "./components/DanceStage";
@@ -10,6 +9,7 @@ import {
   enforcePelvisSeparation,
   interpolateHeldLinks,
   interpolateSoloPose,
+  makeStateIdlePose,
   resolveTorsoCollision,
 } from "./engine/poseNormalize";
 import { ControlPanel } from "./components/ControlPanel";
@@ -71,11 +71,12 @@ export const App: React.FC = () => {
   const [screen, setScreen] = useState<ActiveScreen>("performance");
   const [graphVersion, setGraphVersion] = useState(0);
   const graph = useMemo(() => {
-    const g = new DanceMarkovGraph(STARTER_SALSA_MOVES);
+    const g = new DanceMarkovGraph();
     g.loadFromStorage();
     return g;
   }, []);
   const [packMoves, setPackMoves] = useState<DanceMove[]>([]);
+  const [packLoading, setPackLoading] = useState(true);
   const metronome = useMemo(() => new SalsaMetronome(), []);
 
   useEffect(() => {
@@ -87,10 +88,15 @@ export const App: React.FC = () => {
         graph.loadPack(pack);
         graph.loadFromStorage();
         setPackMoves(pack.moves);
+        if (pack.moves.length > 0) {
+          setStudioMoveId((prev) => prev || pack.moves[0].id);
+          setTrimEnd((prev) => prev || pack.moves[0].durationBeats);
+        }
+        setPackLoading(false);
         setGraphVersion((v) => v + 1);
       })
       .catch(() => {
-        // Fallback cleanly to starter moves if pack isn't served
+        if (!cancelled) setPackLoading(false);
       });
     return () => {
       cancelled = true;
@@ -102,7 +108,7 @@ export const App: React.FC = () => {
   const [currentState, setCurrentState] = useState<MarkovStateId>("Closed_B1");
   const [bpm, setBpm] = useState(160);
   const [muted, setMuted] = useState(false);
-  const [sourceFilter, setSourceFilter] = useState<"all" | "compas3d" | "builtin">("all");
+  const [sourceFilter, setSourceFilter] = useState<"all" | "compas3d" | "uploaded">("all");
   const [variety, setVariety] = useState<VarietyMode>("balanced");
   const [preventClipping, setPreventClipping] = useState<boolean>(() => {
     if (typeof window === "undefined") return true;
@@ -152,14 +158,14 @@ export const App: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [graph, graphVersion]
   );
-  const [studioMoveId, setStudioMoveId] = useState<string>(STARTER_SALSA_MOVES[0].id);
+  const [studioMoveId, setStudioMoveId] = useState<string>("");
   const [studioBeat, setStudioBeat] = useState(0);
   const [studioPlaying, setStudioPlaying] = useState(false);
   const [studioLoop, setStudioLoop] = useState(true);
   const [studioLoopTrimmed, setStudioLoopTrimmed] = useState(false);
   const [studioSpeed, setStudioSpeed] = useState<0.5 | 0.75 | 1>(0.75);
   const [trimStart, setTrimStart] = useState(0);
-  const [trimEnd, setTrimEnd] = useState<number>(STARTER_SALSA_MOVES[0].durationBeats);
+  const [trimEnd, setTrimEnd] = useState<number>(8);
 
   const selectedStudioMove = useMemo(
     () => allMoves.find((m) => m.id === studioMoveId) ?? allMoves[0],
@@ -193,8 +199,8 @@ export const App: React.FC = () => {
 
   const allowedSources = useMemo(() => {
     if (sourceFilter === "all") return undefined;
-    if (sourceFilter === "compas3d") return new Set<DanceMove["source"]>(["compas3d", "uploaded"]);
-    return new Set<DanceMove["source"]>(["builtin", "uploaded"]);
+    if (sourceFilter === "compas3d") return new Set<DanceMove["source"]>(["compas3d"]);
+    return new Set<DanceMove["source"]>(["uploaded"]);
   }, [sourceFilter]);
 
   const filteredPackMoves = useMemo(
@@ -243,12 +249,10 @@ export const App: React.FC = () => {
     const cat: Exclude<LeaderShineBehavior, "auto"> =
       modeChoice === "auto" ? cats[Math.floor(Math.random() * cats.length)] : modeChoice;
 
-    const mocapLeadPool = graph.getSoloClips("lead", cat);
-    const leadPool = mocapLeadPool.length > 0 ? mocapLeadPool : STARTER_SOLO_LIBRARY.lead[cat];
+    const leadPool = graph.getSoloClips("lead", cat);
     const leadClip = leadPool[Math.floor(Math.random() * leadPool.length)] ?? null;
 
-    const mocapFollowPool = graph.getSoloClips("follow");
-    const followPool = mocapFollowPool.length > 0 ? mocapFollowPool : STARTER_SOLO_LIBRARY.follow;
+    const followPool = graph.getSoloClips("follow");
     const followClip = followPool[Math.floor(Math.random() * followPool.length)] ?? null;
 
     activeShineClipsRef.current = { lead: leadClip, follow: followClip };
@@ -673,7 +677,8 @@ export const App: React.FC = () => {
   };
 
   const handleLoadSampleTranscription = () => {
-    const poolSource = packMoves.length > 0 ? packMoves : STARTER_SALSA_MOVES;
+    const poolSource = packMoves.length > 0 ? packMoves : allMoves;
+    if (poolSource.length === 0) return;
     const pool = poolSource.filter((m) => !m.name.startsWith("Basic Step"));
     const sourcePool = pool.length > 0 ? pool : poolSource;
     const picked = sourcePool[sampleIdxRef.current % sourcePool.length];
@@ -964,6 +969,7 @@ export const App: React.FC = () => {
             variety={variety}
             preventClipping={preventClipping}
             leaderShineBehavior={leaderShineBehavior}
+            packLoading={packLoading}
             onSourceFilterChange={setSourceFilter}
             onVarietyChange={setVariety}
             onTogglePreventClipping={(next) => {

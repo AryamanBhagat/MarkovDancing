@@ -41,7 +41,6 @@ interface MoveStudioProps {
 
 const SOURCE_BADGE: Record<MoveSource, { label: string; bg: string }> = {
   compas3d: { label: "mocap", bg: "#0f766e" },
-  builtin: { label: "starter", bg: "#374151" },
   uploaded: { label: "learned", bg: "#7c3aed" },
 };
 
@@ -317,7 +316,6 @@ export const MoveStudio: React.FC<MoveStudioProps> = ({
           <select value={sourceFilter} onChange={(e) => setSourceFilter(e.target.value as "all" | MoveSource)}>
             <option value="all">All</option>
             <option value="compas3d">Mocap</option>
-            <option value="builtin">Starter</option>
             <option value="uploaded">Learned</option>
           </select>
         </div>

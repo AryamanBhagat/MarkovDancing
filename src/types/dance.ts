@@ -56,7 +56,6 @@ export interface SoloMoveClip {
 export type KnownMarkovStateId =
   | "Closed_B1"
   | "Open_L2R_B1"
-  | "Open_L2R_B5"
   | "Open_2H_B1"
   | "Crossed_R2R_B1"
   | "Crossed_2H_B1"
@@ -68,7 +67,7 @@ export type KnownMarkovStateId =
 /** Extensible state identifier allowing auto-discovered states */
 export type MarkovStateId = KnownMarkovStateId | (string & {});
 
-export type MoveSource = "builtin" | "compas3d" | "uploaded";
+export type MoveSource = "compas3d" | "uploaded";
 
 export interface DanceMove {
   id: string;

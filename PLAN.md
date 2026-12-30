@@ -90,4 +90,6 @@ MarkovDancing/
 4. **Milestone 4 — Video Pose Extractor (`ingest/extract_move.py`) (Done - awaiting deps for live video):** OpenCV + MediaPipe two-person pose extraction with automatic `fromState`/`toState` geometric classification.
 5. **Milestone 5 — Two-Screen Split & Move Studio (Done — see [REQUIREMENTS.md](./REQUIREMENTS.md)):**
    - Top-level tab switcher between **Choreo / Performance** and **Move Studio**.
-   - Move Studio browser, beginning-to-end scrubber, start/end beat trimming with Beat-0 couple re-normalization (`src/engine/poseNormalize.ts`), move renaming, `fromState`/`toState` rewiring, Save/Copy/Revert, Video Upload moved to Studio, and persistent overrides in `localStorage`.
+   - Move Studio browser, beginning-to-end scrubber, start/end beat trimming with Beat-0 couple re-normalization (`src/engine/poseNormalize.ts`), move renaming, `fromState`/`toState` rewiring, Save/Copy/Revert, and persistent overrides in `localStorage`.
+6. **Milestone 6 (Future Task) — Multi-Person Human Video Capture Pipeline (Shelved — see [VIDEO_PIPELINE_ARCHITECTURE.md](./VIDEO_PIPELINE_ARCHITECTURE.md)):**
+   - Audio beat/downbeat alignment (`librosa`), persistent Lead/Follow tracking (`ByteTrack`), shared-world 3D pose lifting (`RTMW3D`), floor/bone calibration, and CoMPAS3D *k*-NN move-name guessing into Screen 3 (`Learn Moves`). Deferred while prioritizing public web hosting of the CoMPAS3D visualizer.

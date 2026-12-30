@@ -249,6 +249,19 @@ After resolving the key design questions—giving solo shines a dedicated `Shine
 
 ---
 
+## Iteration 13 (Dec 28, 2026): Retiring Handcoded Starter Moves & Planning the Video Pipeline
+
+With 364 CoMPAS3D mocap moves and a full `soloLibrary` (`Separate_Leader` / `Separate_Follower`) powering all 8 Markov states (`Closed_B1`, `Open_L2R_B1`, `Open_2H_B1`, `Crossed_R2R_B1`, `Crossed_2H_B1`, `Hammerlock_L_B1`, `Hammerlock_R_B1`, `Shine_B1`), the original 14 procedural starter moves from Iteration 1 were redundant and introduced an unused 9th state (`Open_L2R_B5`).
+
+### Key Decisions Taken
+* **Removed `src/data/starterMoves.ts` (`source: "builtin"`):** Moved only the minimal standing resting stance (`makeStateIdlePose`) into `src/engine/poseNormalize.ts` so the stage stands cleanly while `public/compas3dPack.json` streams in, deleted `STARTER_SALSA_MOVES` and `STARTER_SOLO_LIBRARY`, and simplified UI source filters to **All Moves**, **CoMPAS3D Mocap**, and **Learned Only** (with `MarkovGraph.loadFromStorage()` skipping any legacy `"builtin"` overrides).
+* **Video pipeline architecture (`VIDEO_PIPELINE_ARCHITECTURE.md`):** Documented the multi-stage `.mp4` → `DanceMove` capture design (Stage 0 demo filtering, audio beat/downbeat alignment, ByteTrack Lead/Follow tracking, shared-world 3D pose recovery, floor/bone calibration, and CoMPAS3D k-NN move-name guessing).
+
+### Result
+* After validating early multi-person 3D pose lifting prototypes on instructional dance clips, we **shelved and cleaned up the runtime video pipeline as a future task** (preserving the full architecture spec in `VIDEO_PIPELINE_ARCHITECTURE.md` and `PLAN.md`) so the active codebase stays lightweight, 100% CoMPAS3D mocap-driven, and ready for safe static web hosting.
+
+---
+
 ## Where It Stands Today
 
-* **Working now:** A complete three-screen 3D Salsa On1 Markov visualizer (`Choreo / Performance`, `Move Studio`, `Learn Moves`) with 14 starter moves + **364 CoMPAS3D mocap moves across 8 states** (`1,726` empirical transitions), independent dual-track `Shine_B1` styling (`1.0m` separation with selectable Leader `Basic Step` / `8-Beat Spin` / `Man Styling`), true interlinked yellow hand-holding lines with Move Studio toggles, continuous floor travel with smooth centre-of-mass camera glide, optional torso-collision gating, expressive 8-beat robot faces, an interactive Markov HUD, and architecture docs (`doc.md`).
+* **Working now:** A complete three-screen 3D Salsa On1 Markov visualizer (`Choreo / Performance`, `Move Studio`, `Learn Moves`) powered purely by **364 CoMPAS3D mocap moves across 8 states** (`1,726` empirical transitions), independent dual-track `Shine_B1` styling (`1.0m` separation with selectable Leader `Basic Step` / `8-Beat Spin` / `Man Styling`), true interlinked yellow hand-holding lines with Move Studio toggles, continuous floor travel with smooth centre-of-mass camera glide, optional torso-collision gating, expressive 8-beat robot faces, an interactive Markov HUD, and architecture docs (`doc.md`, plus `VIDEO_PIPELINE_ARCHITECTURE.md` as a future roadmap).

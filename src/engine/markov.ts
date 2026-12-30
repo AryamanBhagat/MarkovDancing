@@ -117,8 +117,9 @@ export class DanceMarkovGraph {
 
       const rawOverrides = window.localStorage.getItem(STORAGE_OVERRIDES_KEY);
       if (rawOverrides) {
-        const parsedOverrides = JSON.parse(rawOverrides) as DanceMove[];
+        const parsedOverrides = JSON.parse(rawOverrides) as Array<DanceMove & { source: string }>;
         for (const m of parsedOverrides) {
+          if ((m.source as string) === "builtin") continue;
           this.overrides.set(m.id, m);
           const idx = this.moves.findIndex((existing) => existing.id === m.id);
           if (idx >= 0) {
@@ -198,7 +199,6 @@ export class DanceMarkovGraph {
     const states = new Set<MarkovStateId>([
       "Closed_B1",
       "Open_L2R_B1",
-      "Open_L2R_B5",
       "Open_2H_B1",
       "Crossed_R2R_B1",
       "Crossed_2H_B1",

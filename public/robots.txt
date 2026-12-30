@@ -1,0 +1,3 @@
+User-agent: *
+Disallow: /compas3dPack.json
+Disallow: /api/

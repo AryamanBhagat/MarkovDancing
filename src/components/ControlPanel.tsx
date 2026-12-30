@@ -18,11 +18,12 @@ interface ControlPanelProps {
   scoredMoves: ScoredMove[];
   queuedMoveId?: string | null;
   history: DanceMove[];
-  sourceFilter: "all" | "compas3d" | "builtin";
+  sourceFilter: "all" | "compas3d" | "uploaded";
   variety: VarietyMode;
   preventClipping: boolean;
   leaderShineBehavior: LeaderShineBehavior;
-  onSourceFilterChange: (filter: "all" | "compas3d" | "builtin") => void;
+  packLoading?: boolean;
+  onSourceFilterChange: (filter: "all" | "compas3d" | "uploaded") => void;
   onVarietyChange: (variety: VarietyMode) => void;
   onTogglePreventClipping: (enabled: boolean) => void;
   onLeaderShineBehaviorChange: (behavior: LeaderShineBehavior) => void;
@@ -38,7 +39,6 @@ interface ControlPanelProps {
 
 const SOURCE_BADGE: Record<MoveSource, { label: string; bg: string }> = {
   compas3d: { label: "mocap", bg: "#0f766e" },
-  builtin: { label: "starter", bg: "#374151" },
   uploaded: { label: "learned", bg: "#7c3aed" },
 };
 
@@ -55,6 +55,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   variety,
   preventClipping,
   leaderShineBehavior,
+  packLoading,
   onSourceFilterChange,
   onVarietyChange,
   onTogglePreventClipping,
@@ -135,12 +136,12 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
           <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
             <select
               value={sourceFilter}
-              onChange={(e) => onSourceFilterChange(e.target.value as "all" | "compas3d" | "builtin")}
+              onChange={(e) => onSourceFilterChange(e.target.value as "all" | "compas3d" | "uploaded")}
               style={{ fontSize: 11 }}
             >
-              <option value="all">All Packs</option>
+              <option value="all">All Moves</option>
               <option value="compas3d">CoMPAS3D Mocap</option>
-              <option value="builtin">Starter Only</option>
+              <option value="uploaded">Learned Only</option>
             </select>
             <select
               value={variety}
@@ -171,7 +172,9 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
         <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 320, overflowY: "auto" }}>
           {scoredMoves.length === 0 && (
             <div style={{ fontSize: 12, color: "#9ca3af" }}>
-              No moves from {currentState} in this filter. Switch to "All Packs", edit edges in Move Studio, or Reset.
+              {packLoading
+                ? "Loading CoMPAS3D motion-capture pack..."
+                : `No moves from ${currentState} in this filter. Switch to "All Moves", edit edges in Move Studio, or Reset.`}
             </div>
           )}
           {scoredMoves.map(({ move, probability, collision }) => {
