@@ -21,6 +21,8 @@ interface MoveStudioProps {
   trimStart: number;
   trimEnd: number;
   bpm: number;
+  stacked?: boolean;
+  panelWidth?: number;
   isModified: (id: string) => boolean;
   canRevert: (id: string) => boolean;
   hasOriginal: (id: string) => boolean;
@@ -98,6 +100,8 @@ export const MoveStudio: React.FC<MoveStudioProps> = ({
   trimStart,
   trimEnd,
   bpm,
+  stacked = false,
+  panelWidth = 420,
   isModified,
   canRevert,
   hasOriginal,
@@ -280,14 +284,19 @@ export const MoveStudio: React.FC<MoveStudioProps> = ({
   return (
     <aside
       style={{
-        width: 420,
-        padding: 16,
-        borderLeft: "1px solid #262b36",
+        width: stacked ? "100%" : panelWidth,
+        flex: stacked ? 1 : undefined,
+        flexShrink: stacked ? undefined : 0,
+        minHeight: 0,
+        padding: stacked ? 12 : 16,
+        borderLeft: stacked ? "none" : "1px solid #262b36",
+        borderTop: stacked ? "1px solid #262b36" : "none",
         background: "#161920",
         display: "flex",
         flexDirection: "column",
-        gap: 12,
+        gap: stacked ? 10 : 12,
         overflowY: "auto",
+        WebkitOverflowScrolling: "touch",
       }}
     >
       {/* Library Browser */}
@@ -412,7 +421,7 @@ export const MoveStudio: React.FC<MoveStudioProps> = ({
           <div style={{ fontSize: 13, fontWeight: 600 }}>Trim & Markov Break Points</div>
 
           {/* Trim Start / End */}
-          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
             <div style={{ flex: 1 }}>
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "#9ca3af" }}>
                 <span>Start: {trimStart.toFixed(2)}b</span>
@@ -469,7 +478,7 @@ export const MoveStudio: React.FC<MoveStudioProps> = ({
           </div>
 
           {/* From / To States */}
-          <div style={{ display: "flex", gap: 8 }}>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <StateField label="From State" value={draftFrom} allStates={allStates} onChange={setDraftFrom} />
             <StateField label="To State" value={draftTo} allStates={allStates} onChange={setDraftTo} />
           </div>

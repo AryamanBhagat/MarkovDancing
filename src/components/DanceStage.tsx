@@ -345,6 +345,7 @@ interface DanceStageProps {
   beatKey?: string;
   hudTitle?: string;
   hudSubtitle?: string;
+  compact?: boolean;
 }
 
 export const DanceStage: React.FC<DanceStageProps> = ({
@@ -356,6 +357,7 @@ export const DanceStage: React.FC<DanceStageProps> = ({
   beatKey,
   hudTitle,
   hudSubtitle,
+  compact = false,
 }) => {
   const [leadExpression, setLeadExpression] = useState<RobotExpression>("happy");
   const [followExpression, setFollowExpression] = useState<RobotExpression>("excited");
@@ -388,24 +390,25 @@ export const DanceStage: React.FC<DanceStageProps> = ({
   }, [leadPose.pelvis, followPose.pelvis, couplePos, coupleYaw]);
 
   return (
-    <div style={{ width: "100%", height: "100%", position: "relative" }}>
+    <div style={{ width: "100%", height: "100%", position: "relative", touchAction: "none" }}>
       {hudTitle && (
         <div
           style={{
             position: "absolute",
-            top: 12,
-            left: 12,
+            top: compact ? 8 : 12,
+            left: compact ? 8 : 12,
+            maxWidth: compact ? "calc(100% - 16px)" : "calc(100% - 24px)",
             zIndex: 10,
-            padding: "8px 12px",
+            padding: compact ? "6px 10px" : "8px 12px",
             borderRadius: 8,
             background: "rgba(15, 17, 22, 0.82)",
             border: "1px solid #2e3442",
             pointerEvents: "none",
           }}
         >
-          <div style={{ fontSize: 13, fontWeight: 700, color: "#f9fafb" }}>{hudTitle}</div>
+          <div style={{ fontSize: compact ? 12 : 13, fontWeight: 700, color: "#f9fafb" }}>{hudTitle}</div>
           {hudSubtitle && (
-            <div style={{ fontSize: 11, color: "#9ca3af", marginTop: 2 }}>{hudSubtitle}</div>
+            <div style={{ fontSize: compact ? 10 : 11, color: "#9ca3af", marginTop: 2 }}>{hudSubtitle}</div>
           )}
         </div>
       )}

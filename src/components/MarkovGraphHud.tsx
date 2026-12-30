@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { DanceMove, MarkovStateId } from "../types/dance";
 
 interface MarkovGraphHudProps {
@@ -9,6 +9,7 @@ interface MarkovGraphHudProps {
   activeMoveName?: string | null;
   queuedFromState?: MarkovStateId | null;
   queuedToState?: MarkovStateId | null;
+  compact?: boolean;
 }
 
 const SHORT_LABELS: Record<string, string> = {
@@ -50,8 +51,14 @@ export const MarkovGraphHud: React.FC<MarkovGraphHudProps> = ({
   activeMoveName,
   queuedFromState,
   queuedToState,
+  compact = false,
 }) => {
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth < 820 : compact
+  );
+  useEffect(() => {
+    if (compact) setCollapsed(true);
+  }, [compact]);
   const [hoveredEdgeKey, setHoveredEdgeKey] = useState<string | null>(null);
   const [pinnedEdgeKey, setPinnedEdgeKey] = useState<string | null>(null);
 
@@ -172,44 +179,56 @@ export const MarkovGraphHud: React.FC<MarkovGraphHudProps> = ({
     <div
       style={{
         position: "absolute",
-        bottom: 12,
-        left: 12,
+        bottom: compact ? 8 : 12,
+        left: compact ? 8 : 12,
         zIndex: 10,
         borderRadius: 10,
         background: "rgba(15, 17, 22, 0.88)",
         border: "1px solid #2e3442",
         backdropFilter: "blur(6px)",
         color: "#f3f4f6",
-        overflow: "hidden",
-        width: collapsed ? 185 : width,
+        overflowX: "hidden",
+        overflowY: collapsed ? "hidden" : "auto",
+        width: collapsed ? "auto" : `min(${width}px, calc(100% - ${compact ? 16 : 24}px))`,
+        maxWidth: `calc(100% - ${compact ? 16 : 24}px)`,
+        maxHeight: `calc(100% - ${compact ? 16 : 24}px)`,
         boxShadow: "0 6px 24px rgba(0,0,0,0.45)",
       }}
     >
       <div
+        onClick={() => setCollapsed((c) => !c)}
         style={{
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
+          gap: 10,
           padding: "6px 10px",
           borderBottom: collapsed ? "none" : "1px solid #262b36",
           fontSize: 11,
           fontWeight: 600,
+          cursor: "pointer",
         }}
       >
         <span>
-          Markov Chain ({states.length} states · {moves.length} moves)
+          {collapsed && compact
+            ? `Markov (${states.length} · ${moves.length})`
+            : `Markov Chain (${states.length} states · ${moves.length} moves)`}
         </span>
         <button
           type="button"
-          onClick={() => setCollapsed((c) => !c)}
+          onClick={(e) => {
+            e.stopPropagation();
+            setCollapsed((c) => !c);
+          }}
           style={{
             background: "transparent",
             border: "none",
             color: "#9ca3af",
             cursor: "pointer",
-            fontSize: 13,
+            fontSize: 14,
             lineHeight: 1,
-            padding: "0 2px",
+            padding: "2px 4px",
+            minHeight: "auto",
           }}
           title={collapsed ? "Show Markov Graph" : "Hide Markov Graph"}
         >
@@ -219,7 +238,10 @@ export const MarkovGraphHud: React.FC<MarkovGraphHudProps> = ({
 
       {!collapsed && (
         <>
-          <svg width={width} height={height} style={{ display: "block" }}>
+          <svg
+            viewBox={`0 0 ${width} ${height}`}
+            style={{ display: "block", width: "100%", height: "auto" }}
+          >
             <defs>
               <marker id="mk-arrow-idle" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
                 <path d="M0,0 L6,3 L0,6 Z" fill="#4b5563" />

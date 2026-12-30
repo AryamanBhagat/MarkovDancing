@@ -589,65 +589,96 @@ export const App: React.FC = () => {
       ? 5
       : 1;
 
+  const [viewportWidth, setViewportWidth] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth : 1280
+  );
+  useEffect(() => {
+    const onResize = () => setViewportWidth(window.innerWidth);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  const isStacked = viewportWidth < 820;
+  const isTablet = viewportWidth >= 820 && viewportWidth < 1100;
+
   return (
-    <div style={{ display: "flex", flexDirection: "column", width: "100vw", height: "100vh", overflow: "hidden" }}>
+    <div style={{ display: "flex", flexDirection: "column", width: "100%", height: "100dvh", overflow: "hidden" }}>
       {/* Global Top Nav */}
       <header
         style={{
-          height: 44,
-          padding: "0 16px",
+          minHeight: 44,
+          padding: isStacked ? "6px 10px" : "0 16px",
           background: "#0f1116",
           borderBottom: "1px solid #262b36",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
+          flexWrap: "wrap",
+          gap: 8,
           flexShrink: 0,
         }}
       >
-        <div style={{ fontWeight: 700, fontSize: 15 }}>MarkovDancing · Salsa On1</div>
-        <div style={{ display: "flex", gap: 8 }}>
+        <div style={{ fontWeight: 700, fontSize: isStacked ? 14 : 15 }}>MarkovDancing · Salsa On1</div>
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           <button
             type="button"
             onClick={() => handleSwitchScreen("performance")}
             style={{
-              padding: "5px 12px",
+              padding: isStacked ? "4px 9px" : "5px 12px",
               borderRadius: 6,
               border: "1px solid #2e3442",
               background: screen === "performance" ? "#0284c7" : "#1e222b",
               color: "#f9fafb",
+              fontSize: isStacked ? 12 : 13,
               fontWeight: screen === "performance" ? 600 : 400,
               cursor: "pointer",
             }}
           >
-            Choreo / Performance
+            {isStacked ? "Performance" : "Choreo / Performance"}
           </button>
           <button
             type="button"
             onClick={() => handleSwitchScreen("studio")}
             style={{
-              padding: "5px 12px",
+              padding: isStacked ? "4px 9px" : "5px 12px",
               borderRadius: 6,
               border: "1px solid #2e3442",
               background: screen === "studio" ? "#0284c7" : "#1e222b",
               color: "#f9fafb",
+              fontSize: isStacked ? 12 : 13,
               fontWeight: screen === "studio" ? 600 : 400,
               cursor: "pointer",
             }}
           >
-            Move Studio ({allMoves.length})
+            {isStacked ? `Studio (${allMoves.length})` : `Move Studio (${allMoves.length})`}
           </button>
         </div>
       </header>
 
       {/* Main Split Workspace */}
-      <div style={{ display: "flex", flex: 1, minHeight: 0, overflow: "hidden" }}>
-        <main style={{ flex: 1, position: "relative" }}>
+      <div
+        style={{
+          display: "flex",
+          flexDirection: isStacked ? "column" : "row",
+          flex: 1,
+          minHeight: 0,
+          overflow: "hidden",
+        }}
+      >
+        <main
+          style={{
+            flex: isStacked ? "0 0 43dvh" : 1,
+            minHeight: isStacked ? 230 : 0,
+            minWidth: 0,
+            position: "relative",
+          }}
+        >
           <DanceStage
             leadPose={leadPose}
             followPose={followPose}
             couplePos={stagePos}
             coupleYaw={stageYaw}
             heldLinks={stageHeldLinks}
+            compact={isStacked}
             beatKey={
               screen === "studio"
                 ? studioPlaying
@@ -696,6 +727,7 @@ export const App: React.FC = () => {
             }
             queuedFromState={screen === "performance" ? queuedMove?.fromState ?? null : null}
             queuedToState={screen === "performance" ? queuedMove?.toState ?? null : null}
+            compact={isStacked}
           />
         </main>
 
@@ -738,6 +770,8 @@ export const App: React.FC = () => {
             preventClipping={preventClipping}
             leaderShineBehavior={leaderShineBehavior}
             packLoading={packLoading}
+            stacked={isStacked}
+            panelWidth={isTablet ? 310 : 370}
             onVarietyChange={setVariety}
             onTogglePreventClipping={(next) => {
               setPreventClipping(next);
@@ -772,6 +806,8 @@ export const App: React.FC = () => {
             trimStart={trimStart}
             trimEnd={trimEnd}
             bpm={bpm}
+            stacked={isStacked}
+            panelWidth={isTablet ? 340 : 420}
             isModified={(id) => graph.isModified(id)}
             canRevert={(id) => graph.canRevert(id)}
             hasOriginal={(id) => graph.hasOriginal(id)}

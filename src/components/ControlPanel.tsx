@@ -21,6 +21,8 @@ interface ControlPanelProps {
   preventClipping: boolean;
   leaderShineBehavior: LeaderShineBehavior;
   packLoading?: boolean;
+  stacked?: boolean;
+  panelWidth?: number;
   onVarietyChange: (variety: VarietyMode) => void;
   onTogglePreventClipping: (enabled: boolean) => void;
   onLeaderShineBehaviorChange: (behavior: LeaderShineBehavior) => void;
@@ -46,6 +48,8 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   preventClipping,
   leaderShineBehavior,
   packLoading,
+  stacked = false,
+  panelWidth = 370,
   onVarietyChange,
   onTogglePreventClipping,
   onLeaderShineBehaviorChange,
@@ -60,14 +64,19 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   return (
     <aside
       style={{
-        width: 370,
-        padding: 16,
-        borderLeft: "1px solid #262b36",
+        width: stacked ? "100%" : panelWidth,
+        flex: stacked ? 1 : undefined,
+        flexShrink: stacked ? undefined : 0,
+        minHeight: 0,
+        padding: stacked ? 12 : 16,
+        borderLeft: stacked ? "none" : "1px solid #262b36",
+        borderTop: stacked ? "1px solid #262b36" : "none",
         background: "#161920",
         display: "flex",
         flexDirection: "column",
-        gap: 14,
+        gap: stacked ? 10 : 14,
         overflowY: "auto",
+        WebkitOverflowScrolling: "touch",
       }}
     >
       <div>
@@ -148,7 +157,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
             </button>
           </div>
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 320, overflowY: "auto" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: stacked ? 220 : 320, overflowY: "auto" }}>
           {scoredMoves.length === 0 && (
             <div style={{ fontSize: 12, color: "#9ca3af" }}>
               {packLoading
